@@ -112,22 +112,43 @@ pub fn now() -> u64 {
 
 impl Store {
     pub fn load_or_seed(path: &str) -> Self {
-        let data = fs::read_to_string(path)
-            .ok()
-            .and_then(|s| serde_json::from_str(&s).ok())
-            .unwrap_or_else(seed);
+        let data = match fs::read_to_string(path) {
+            Err(_) => seed(),
+            Ok(s) => match serde_json::from_str(&s) {
+                Ok(d) => d,
+                Err(e) => {
+                    // Never overwrite a file we cannot read: move it aside first.
+                    let aside = format!("{path}.corrupt-{}", now());
+                    match fs::rename(path, &aside) {
+                        Ok(()) => eprintln!("quicque: {path} could not be parsed ({e}); moved to {aside}, starting with demo data"),
+                        Err(re) => {
+                            eprintln!("quicque: {path} could not be parsed ({e}) and could not be moved aside ({re}); refusing to start");
+                            std::process::exit(1);
+                        }
+                    }
+                    seed()
+                }
+            },
+        };
         let store = Store { data, path: path.to_string() };
-        store.save();
+        if let Err(e) = store.save() {
+            eprintln!("quicque: warning: {e}");
+        }
         store
     }
 
-    pub fn save(&self) {
-        if let Ok(s) = serde_json::to_string_pretty(&self.data) {
-            let tmp = format!("{}.tmp", self.path);
-            if fs::write(&tmp, s).is_ok() {
-                let _ = fs::rename(&tmp, &self.path);
-            }
+    /// Pick up changes other quicque processes made to the shared file.
+    pub fn refresh(&mut self) {
+        if let Some(d) = fs::read_to_string(&self.path).ok().and_then(|s| serde_json::from_str(&s).ok()) {
+            self.data = d;
         }
+    }
+
+    pub fn save(&self) -> Result<(), String> {
+        let s = serde_json::to_string_pretty(&self.data).map_err(|e| format!("could not serialise data: {e}"))?;
+        let tmp = format!("{}.{}.tmp", self.path, std::process::id());
+        fs::write(&tmp, s).map_err(|e| format!("could not save data to {}: {e}", self.path))?;
+        fs::rename(&tmp, &self.path).map_err(|e| format!("could not save data to {}: {e}", self.path))
     }
 
     pub fn next_id(&self, prefix: &str) -> String {
