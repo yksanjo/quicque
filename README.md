@@ -7,7 +7,7 @@ QuicQue suggests tracks from independent human composers, offers a cheap AI-musi
 clear licence prices, and creates the licence request. Composers join the same way: they tell their
 assistant *"add my tracks to QuicQue"*, and it writes the metadata for them.
 
-- **Free to use.** QuicQue takes a small fee (default 7.5%) only when a licence is paid.
+- **Free to use.** QuicQue takes a small fee (default 7.5%) only when a licence is paid. The fee comes out of the composer's price: the filmmaker pays the listed price, the composer receives it minus the fee.
 - **Tiny.** It stores only an index (composers, track tags, prices, licences). Audio stays on the
   composer's own SoundCloud, Bandcamp or file links, so nothing heavy is ever hosted.
 - **No pay-to-pitch.** Composers never pay to be listed.
@@ -38,7 +38,7 @@ assistant *"add my tracks to QuicQue"*, and it writes the metadata for them.
 
 ```bash
 cargo build --release
-python3 tests/smoke_test.py      # 29 end-to-end checks
+python3 tests/smoke_test.py      # 36 end-to-end checks
 ```
 
 ### Add to Claude Desktop (or any MCP client)
