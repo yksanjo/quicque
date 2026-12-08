@@ -43,6 +43,7 @@ to the user before requesting a licence."
         "tools/call" => {
             let name = params.get("name").and_then(Value::as_str).unwrap_or("");
             let args = params.get("arguments").cloned().unwrap_or(json!({}));
+            store.refresh();
             match tools::call(name, &args, store) {
                 Ok(v) => tool_result(&v, false),
                 Err(msg) => tool_result(&json!({ "error": msg }), true),
