@@ -399,7 +399,7 @@ fn request_licence(args: &Value, store: &mut Store) -> Result<Value, String> {
         created_at: now(),
     };
     store.data.licence_requests.push(req.clone());
-    store.save();
+    store.save()?;
 
     Ok(json!({
         "licence_id": req.id,
@@ -473,7 +473,7 @@ fn register_composer(args: &Value, store: &mut Store) -> Result<Value, String> {
     };
     let out = json!({ "composer_id": c.id, "name": c.name, "next_step": "Call add_tracks with this composer_id." });
     store.data.composers.push(c);
-    store.save();
+    store.save()?;
     Ok(out)
 }
 
@@ -488,6 +488,8 @@ fn add_tracks(args: &Value, store: &mut Store) -> Result<Value, String> {
     let items = args.get("tracks").and_then(Value::as_array).filter(|a| !a.is_empty()).ok_or("tracks must be a non-empty list")?;
 
     let mut added = Vec::new();
+    let mut new_tracks: Vec<Track> = Vec::new();
+    let base = store.data.tracks.len();
     for (i, item) in items.iter().enumerate() {
         let title = req(item, "title").map_err(|e| format!("track {}: {e}", i + 1))?.to_string();
         let url = req(item, "listen_url").map_err(|e| format!("track {}: {e}", i + 1))?.to_string();
@@ -503,7 +505,7 @@ fn add_tracks(args: &Value, store: &mut Store) -> Result<Value, String> {
             return Err(format!("track {}: prices should rise from festival to indie to broadcast", i + 1));
         }
         let t = Track {
-            id: store.next_id("trk"),
+            id: format!("trk_{:04}", base + new_tracks.len() + 1),
             composer_id: cid.clone(),
             title,
             listen_url: url,
@@ -519,8 +521,10 @@ fn add_tracks(args: &Value, store: &mut Store) -> Result<Value, String> {
             added_at: now(),
         };
         added.push(json!({ "track_id": t.id, "title": t.title }));
-        store.data.tracks.push(t);
+        new_tracks.push(t);
     }
-    store.save();
+    // Only reached when every track passed its checks.
+    store.data.tracks.extend(new_tracks);
+    store.save()?;
     Ok(json!({ "added": added, "count": added.len() }))
 }
