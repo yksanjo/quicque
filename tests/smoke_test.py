@@ -129,6 +129,77 @@ def main():
     check("licence survives restart", not err)
     c2.close()
 
+    print("Safety fixes")
+    # 1. A damaged data file is moved aside, never overwritten
+    bad = os.path.join(tmp, "bad.json")
+    with open(bad, "w") as f:
+        f.write('{"composers": [ this is not json')
+    cb = Client(bad)
+    cb.send("initialize", {"protocolVersion": "2025-06-18"})
+    aside = [n for n in os.listdir(tmp) if n.startswith("bad.json.corrupt-")]
+    check("damaged data file is moved aside, not overwritten", len(aside) == 1 and "this is not json" in open(os.path.join(tmp, aside[0])).read(), aside)
+    cb.close()
+
+    # 2. A failed batch adds nothing
+    sf = os.path.join(tmp, "batch.json")
+    cc = Client(sf)
+    cc.send("initialize", {"protocolVersion": "2025-06-18"})
+    out, _ = cc.tool("register_composer", {"name": "Batch Artist", "contact_email": "b@artist.com", "rights_confirmation": True})
+    bid = out["composer_id"]
+    good = {"title": "GoodOne", "listen_url": "https://soundcloud.com/x/good", "prices": {"festival": 10, "indie": 20, "broadcast": 30}}
+    badt = {"title": "BadOne", "listen_url": "https://soundcloud.com/x/bad", "prices": {"festival": 50, "indie": 20, "broadcast": 10}}
+    out, err = cc.tool("add_tracks", {"composer_id": bid, "rights_confirmation": True, "tracks": [good, badt]})
+    check("batch with one bad track is rejected", err)
+    cc.tool("register_composer", {"name": "Another", "contact_email": "a@artist.com", "rights_confirmation": True})
+    cc.close()
+    cc2 = Client(sf)
+    cc2.send("initialize", {"protocolVersion": "2025-06-18"})
+    out, _ = cc2.tool("search_music", {"query": "goodone"})
+    check("rejected batch left no track in memory or on disk", out["count"] == 0, out)
+
+    # 3. Two processes on one file do not discard each other's changes
+    ca = Client(sf)
+    cb2 = Client(sf)
+    ca.send("initialize", {"protocolVersion": "2025-06-18"})
+    cb2.send("initialize", {"protocolVersion": "2025-06-18"})
+    ca.tool("register_composer", {"name": "From A", "contact_email": "fa@x.com", "rights_confirmation": True})
+    cb2.tool("register_composer", {"name": "From B", "contact_email": "fb@x.com", "rights_confirmation": True})
+    ca.close(); cb2.close()
+    cv = Client(sf)
+    cv.send("initialize", {"protocolVersion": "2025-06-18"})
+    names = []
+    for i in range(1, 8):
+        o, e = cv.tool("get_composer", {"composer_id": "cmp_%04d" % i})
+        if not e:
+            names.append(o["name"])
+    check("both processes' composers survive", "From A" in names and "From B" in names, names)
+    cv.close()
+
+    # 4. A failed write is reported, not hidden
+    ro = os.path.join(tmp, "ro")
+    os.mkdir(ro)
+    cr = Client(os.path.join(ro, "d.json"))
+    cr.send("initialize", {"protocolVersion": "2025-06-18"})
+    os.chmod(ro, 0o500)
+    out, err = cr.tool("request_licence", {"track_id": "trk_0004", "tier": "indie", "filmmaker_name": "Ana", "filmmaker_email": "a@f.co", "project_title": "P", "user_confirmed_terms": True})
+    os.chmod(ro, 0o700)
+    check("write failure is reported as an error", err and "could not save" in out.get("error", ""), out)
+    cr.close()
+
+    # 5. Licence text does not claim full rights on a non one-stop track
+    cs = Client(os.path.join(tmp, "terms.json"))
+    cs.send("initialize", {"protocolVersion": "2025-06-18"})
+    out, _ = cs.tool("register_composer", {"name": "Split Artist", "contact_email": "s@x.com", "rights_confirmation": True})
+    sid = out["composer_id"]
+    out, _ = cs.tool("add_tracks", {"composer_id": sid, "rights_confirmation": True, "tracks": [dict(good, title="Shared", one_stop=False)]})
+    tid = out["added"][0]["track_id"]
+    out, err = cs.tool("request_licence", {"track_id": tid, "tier": "festival", "filmmaker_name": "Ana", "filmmaker_email": "a@f.co", "project_title": "P", "user_confirmed_terms": True})
+    check("non one-stop terms do not claim 100%", not err and "100%" not in out["terms"] and "not one-stop" in out["terms"], out.get("terms"))
+    out, _ = cs.tool("add_tracks", {"composer_id": sid, "rights_confirmation": True, "tracks": [dict(good, title="Whole")]})
+    out, err = cs.tool("request_licence", {"track_id": out["added"][0]["track_id"], "tier": "festival", "filmmaker_name": "Ana", "filmmaker_email": "a@f.co", "project_title": "P", "user_confirmed_terms": True})
+    check("one-stop terms still say 100%", "100%" in out["terms"])
+    cs.close()
+
     print(f"\n{passed} passed, {failed} failed")
     sys.exit(1 if failed else 0)
 
