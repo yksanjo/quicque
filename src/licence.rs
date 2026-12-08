@@ -47,13 +47,20 @@ pub fn quote(base: u32) -> Quote {
 pub fn terms(track: &Track, composer_name: &str, tier: &str, project: &str) -> String {
     format!(
         "DRAFT SYNC + MASTER LICENCE (non-exclusive). Licensor: {composer_name}. Track: \"{}\". \
-Project: \"{project}\". Scope: {} Licensor confirms they control 100% of the composition and \
-recording{}. Licensee may edit the track for timing but not remix it or use it outside this project. \
+Project: \"{project}\". Scope: {} Licensor {}. Licensee may edit the track for timing but not remix it or use it outside this project. \
 Credit: \"{}\" by {composer_name}, via QuicQue. Becomes effective once the licensor approves and \
 payment clears. This summary is a draft and is not legal advice.",
         track.title,
         tier_description(tier),
-        if track.ai_assisted { " (composer disclosed AI-assisted production)" } else { "" },
+        format!(
+            "{}{}",
+            if track.one_stop {
+                "confirms they control 100% of the composition and recording"
+            } else {
+                "confirms they control only their own share of the composition and recording; this track is not one-stop, so other rights holders may need to clear their share separately"
+            },
+            if track.ai_assisted { " (composer disclosed AI-assisted production)" } else { "" }
+        ),
         track.title,
     )
 }
