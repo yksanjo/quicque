@@ -1,0 +1,39 @@
+{
+  "manifest_version": "0.3",
+  "name": "quicque",
+  "display_name": "QuicQue",
+  "version": "0.1.0",
+  "description": "Find and license independent music for film by asking your AI assistant. Early starter build with demo data.",
+  "author": { "name": "Yoshi Kondo", "url": "https://musicailab.com" },
+  "homepage": "https://musicailab.com/mcp/",
+  "repository": { "type": "git", "url": "https://github.com/yksanjo/quicque" },
+  "license": "MIT",
+  "server": {
+    "type": "binary",
+    "entry_point": "server/quicque",
+    "mcp_config": {
+      "command": "${__dirname}/server/quicque",
+      "env": { "QUICQUE_DATA": "${user_config.data_file}" }
+    }
+  },
+  "user_config": {
+    "data_file": {
+      "type": "file",
+      "title": "Data file",
+      "description": "Where QuicQue keeps its index (composers, tracks, licence requests). It is created on first run.",
+      "required": true
+    }
+  },
+  "tools": [
+    { "name": "suggest_for_scene", "description": "Suggest tracks for a scene description" },
+    { "name": "search_music", "description": "Search the catalogue by mood, genre, tempo and price" },
+    { "name": "get_composer", "description": "Composer profile and links" },
+    { "name": "quote_licence", "description": "Exact licence price per tier" },
+    { "name": "request_licence", "description": "Create a licence request after the user agrees to price and terms" },
+    { "name": "licence_status", "description": "Look up a licence request" },
+    { "name": "generate_ai_music", "description": "Build a brief for an AI-music provider" },
+    { "name": "register_composer", "description": "Add a composer profile (rights confirmation required)" },
+    { "name": "add_tracks", "description": "Add tracks with metadata and prices (rights confirmation required)" }
+  ],
+  "compatibility": { "platforms": ["darwin", "linux", "win32"] }
+}
