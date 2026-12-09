@@ -2,6 +2,9 @@
 name = "quicque"
 version = "0.1.0"
 edition = "2024"
+description = "Open music licensing for independent film, served to AI assistants over MCP"
+license = "MIT"
+repository = "https://github.com/yksanjo/quicque"
 
 [dependencies]
 serde = { version = "1.0.229", features = ["derive"] }
