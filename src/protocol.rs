@@ -8,6 +8,8 @@ use crate::tools;
 pub const SERVER_NAME: &str = "quicque";
 pub const SERVER_VERSION: &str = env!("CARGO_PKG_VERSION");
 const DEFAULT_PROTOCOL: &str = "2025-06-18";
+/// Versions this server speaks. An unknown client version gets the newest one back.
+const SUPPORTED_PROTOCOLS: [&str; 3] = ["2025-06-18", "2025-03-26", "2024-11-05"];
 
 /// Handle one JSON-RPC message. Returns `None` for notifications.
 pub fn handle_line(line: &str, store: &mut Store) -> Option<String> {
@@ -27,6 +29,7 @@ pub fn handle_line(line: &str, store: &mut Store) -> Option<String> {
             let version = params
                 .get("protocolVersion")
                 .and_then(Value::as_str)
+                .filter(|v| SUPPORTED_PROTOCOLS.contains(v))
                 .unwrap_or(DEFAULT_PROTOCOL);
             json!({
                 "protocolVersion": version,
