@@ -1,0 +1,15 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.yksanjo/quicque",
+  "description": "Find and license independent music for film through your AI assistant. Early starter build with demo data.",
+  "repository": { "url": "https://github.com/yksanjo/quicque", "source": "github" },
+  "version": "0.1.0",
+  "packages": [
+    {
+      "registryType": "mcpb",
+      "identifier": "REPLACE_WITH_RELEASE_ASSET_URL_OF_quicque.mcpb",
+      "fileSha256": "REPLACE_WITH_SHA256_OF_THE_BUNDLE",
+      "transport": { "type": "stdio" }
+    }
+  ]
+}
