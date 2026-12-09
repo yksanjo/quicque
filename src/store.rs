@@ -2,6 +2,7 @@
 
 use serde::{Deserialize, Serialize};
 use std::fs;
+#[cfg(not(target_arch = "wasm32"))]
 use std::time::{SystemTime, UNIX_EPOCH};
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
@@ -106,11 +107,23 @@ pub struct Store {
     path: String,
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 pub fn now() -> u64 {
     SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)
 }
 
+/// In the browser build the page supplies the clock (see `wasm.rs`).
+#[cfg(target_arch = "wasm32")]
+pub fn now() -> u64 {
+    crate::wasm::NOW.load(std::sync::atomic::Ordering::Relaxed)
+}
+
 impl Store {
+    /// Demo data only, nothing read from or written to disk (used by the browser build).
+    pub fn in_memory() -> Self {
+        Store { data: seed(), path: String::new() }
+    }
+
     pub fn load_or_seed(path: &str) -> Self {
         let data = match fs::read_to_string(path) {
             Err(_) => seed(),
@@ -139,12 +152,18 @@ impl Store {
 
     /// Pick up changes other quicque processes made to the shared file.
     pub fn refresh(&mut self) {
+        if self.path.is_empty() {
+            return;
+        }
         if let Some(d) = fs::read_to_string(&self.path).ok().and_then(|s| serde_json::from_str(&s).ok()) {
             self.data = d;
         }
     }
 
     pub fn save(&self) -> Result<(), String> {
+        if self.path.is_empty() {
+            return Ok(());
+        }
         let s = serde_json::to_string_pretty(&self.data).map_err(|e| format!("could not serialise data: {e}"))?;
         let tmp = format!("{}.{}.tmp", self.path, std::process::id());
         fs::write(&tmp, s).map_err(|e| format!("could not save data to {}: {e}", self.path))?;
