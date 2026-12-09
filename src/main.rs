@@ -7,11 +7,7 @@
 //!   (Claude, ChatGPT, Cursor, ...) can use it with no extra app.
 //! - Fair: free to search, a small platform fee only when a licence is paid.
 
-mod licence;
-mod matching;
-mod protocol;
-mod store;
-mod tools;
+use quicque::{protocol, store};
 
 use std::io::{self, BufRead, Write};
 
