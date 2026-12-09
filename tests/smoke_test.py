@@ -62,6 +62,12 @@ def main():
     check("initialize advertises tools", "tools" in r["result"]["capabilities"])
     check("initialized notification gets no reply", c.send("notifications/initialized", notify=True) is None)
     tools = [t["name"] for t in c.send("tools/list")["result"]["tools"]]
+    defs = {t["name"]: t for t in c.send("tools/list")["result"]["tools"]}
+    writers = {"request_licence", "register_composer", "add_tracks"}
+    check("tools carry read-only / write hints", all(d.get("annotations", {}).get("readOnlyHint") == (n not in writers) for n, d in defs.items()))
+    old = c.send("initialize", {"protocolVersion": "2024-11-05"})["result"]["protocolVersion"]
+    unknown = c.send("initialize", {"protocolVersion": "1999-01-01"})["result"]["protocolVersion"]
+    check("known older protocol version is echoed, unknown gets the newest", old == "2024-11-05" and unknown == "2025-06-18", (old, unknown))
     check("9 tools listed", len(tools) == 9, tools)
     check("ping works", c.send("ping")["result"] == {})
     check("unknown method -> -32601", c.send("nope")["error"]["code"] == -32601)
@@ -180,10 +186,14 @@ def main():
     os.mkdir(ro)
     cr = Client(os.path.join(ro, "d.json"))
     cr.send("initialize", {"protocolVersion": "2025-06-18"})
-    os.chmod(ro, 0o500)
-    out, err = cr.tool("request_licence", {"track_id": "trk_0004", "tier": "indie", "filmmaker_name": "Ana", "filmmaker_email": "a@f.co", "project_title": "P", "user_confirmed_terms": True})
-    os.chmod(ro, 0o700)
-    check("write failure is reported as an error", err and "could not save" in out.get("error", ""), out)
+    if hasattr(os, "geteuid") and os.geteuid() == 0:
+        # root ignores read-only directories, so this check only means something as a normal user
+        print("  SKIP  write failure is reported as an error (running as root)")
+    else:
+        os.chmod(ro, 0o500)
+        out, err = cr.tool("request_licence", {"track_id": "trk_0004", "tier": "indie", "filmmaker_name": "Ana", "filmmaker_email": "a@f.co", "project_title": "P", "user_confirmed_terms": True})
+        os.chmod(ro, 0o700)
+        check("write failure is reported as an error", err and "could not save" in out.get("error", ""), out)
     cr.close()
 
     # 5. Licence text does not claim full rights on a non one-stop track
