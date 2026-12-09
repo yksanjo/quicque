@@ -6,7 +6,7 @@ use crate::licence::{self, TIERS};
 use crate::matching;
 use crate::store::{now, Composer, LicenceRequest, Links, Prices, Store, Track};
 
-pub fn definitions() -> Value {
+fn definitions_raw() -> Value {
     json!([
         // ---------- Filmmaker side ----------
         {
@@ -173,6 +173,26 @@ pub fn definitions() -> Value {
             }
         }
     ])
+}
+
+/// Tool definitions with MCP behaviour hints, so clients know which tools only read
+/// and which create records (and so need the user's confirmation).
+pub fn definitions() -> Value {
+    const WRITES: [&str; 3] = ["request_licence", "register_composer", "add_tracks"];
+    let mut defs = definitions_raw();
+    if let Some(list) = defs.as_array_mut() {
+        for d in list.iter_mut() {
+            let name = d.get("name").and_then(Value::as_str).unwrap_or("").to_string();
+            let writes = WRITES.contains(&name.as_str());
+            d["annotations"] = json!({
+                "readOnlyHint": !writes,
+                "destructiveHint": false,
+                "idempotentHint": !writes && name != "generate_ai_music",
+                "openWorldHint": false
+            });
+        }
+    }
+    defs
 }
 
 pub fn call(name: &str, args: &Value, store: &mut Store) -> Result<Value, String> {
